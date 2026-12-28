@@ -17,8 +17,8 @@ html,body{height:100%;margin:0;background:#fff}
 body{display:-webkit-flex;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding-bottom:112px;overflow:hidden}
 h1{margin-bottom:20px!important}
 #heart{position:relative;width:88vw;width:min(88vw,72vh,560px);height:66vw;height:min(66vw,48vh,520px);padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border-radius:24px}
-button:focus{outline:none}
-button:focus-visible{outline:3px solid #ff1033;outline-offset:12px}
+button:focus,button:focus-visible{outline:none}
+html.kb button:focus{outline:3px solid #ff1033;outline-offset:12px}
 img{display:block;width:100%;pointer-events:none;will-change:transform}
 h1{margin:0;line-height:0}
 #logo,#logoEn{width:min(74vw,42vh,380px);height:auto;overflow:visible}
@@ -49,7 +49,7 @@ h2{margin:0;font-size:20px}
 ul{list-style:none;margin:0;padding:0 20px 16px}
 li{border-top:1px solid #e6e6e8}
 li button{-webkit-appearance:none;appearance:none;display:block;width:100%;margin:0;padding:10px 32px 10px 0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;position:relative;-webkit-tap-highlight-color:rgba(255,16,51,.12)}
-li button:active{background:#fff0f2}li button:focus-visible{outline-offset:-3px}
+li button:active{background:#fff0f2}html.kb li button:focus{outline-offset:-3px}
 li button:after{content:"";position:absolute;right:8px;top:50%;margin-top:-7px;border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent #ff1033}
 li b{display:block}li i{font-style:normal;color:#5c5c63;font-size:15px}
 dl{margin:0;padding:0 20px 20px}dt{font-weight:700;margin-top:12px}dd{margin:2px 0 0}
@@ -173,6 +173,10 @@ var SOUNDS=[];
     });
     document.addEventListener('keydown',function(e){if(e.keyCode===27&&p.className!=='panel')shut()});
   }
+  // 選択中の枠は、Tabキーで操作しているときだけ出す（指やマウスでは出さない）
+  function kb(v){return function(e){if(!v||e.keyCode===9)document.documentElement.className=v}}
+  document.addEventListener('keydown',kb('kb'),true);
+  document.addEventListener('mousedown',kb(''),true);document.addEventListener('touchstart',kb(''),true);
   panel($('bl'),$('dl'));panel($('bi'),$('di'));
   var saved=null;try{saved=localStorage.getItem('lang')}catch(e){}
   setLang(saved==='ja'||saved==='en'?saved:(navigator.language||'ja').indexOf('ja')===0?'ja':'en');

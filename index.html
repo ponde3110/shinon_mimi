@@ -232,7 +232,7 @@ var SOUNDS=[];
   function show(){
     if(!cur)return;
     var n=SOUNDS.indexOf(cur)+1,f=function(k){return '<span class="j">'+esc(cur.ja[k])+'</span><span class="e">'+esc(cur.en[k]).replace(/\(.*\)/,'<span style="white-space:nowrap">$&</span>')+'</span>'};
-    draw(cur.g);hide();$('ans').innerHTML='<b><span>'+n+'. '+f(0)+'</span></b><i>'+f(1)+'</i>';
+    draw(cur.g);if(ready!==cur)hide();$('ans').innerHTML='<b><span>'+n+'. '+f(0)+'</span></b><i>'+f(1)+'</i>';
   }
   function load(x,keep){hide();pos=null;cur=x;ready=x;swap=+new Date();if(!keep)show();au.loop=man;put(cur);sound()}
   function nextSound(){load(pick())}
@@ -249,25 +249,34 @@ var SOUNDS=[];
   // 心音シェーマを差し替える（古いSafariではsvgの中へ直接書き込めないことがあるため、いったん別に作る）
   function draw(g){var d=document.createElement('div');d.innerHTML='<svg xmlns="http://www.w3.org/2000/svg"><g id="fig">'+g+'</g></svg>';var o=$('fig');o.parentNode.replaceChild(d.getElementsByTagName('g')[0],o)}
   // 再開時は、止めた位置の続きから
-  function playAll(){if(on)return;if(!SOUNDS.length){fail('no data');return}on=true;hide();label();if(cur&&ready===cur&&!au.ended)sound();else if(man)load(cur||SOUNDS[0]);else nextSound();raf(beat)}
+  function playAll(){if(on)return;if(!SOUNDS.length){fail('no data');return}on=true;rest();label();if(cur&&ready===cur&&!au.ended)sound();else if(man)load(cur||SOUNDS[0]);else nextSound();raf(beat)}
   function pauseAll(){if(!on)return;on=false;label();au.pause();scale('')}
   function scale(v){pic.style.webkitTransform=v;pic.style.transform=v}
   // シェーマの縦線を、いま鳴っている所へ動かす。スロー再生のときだけ出す
-  // 再生の開始や切り替えの直後は再生位置が安定しないため、いったん隠し、落ち着いてから次の拍の最初に出す
-  var lt=-1,ln=0,est=0,since=0,seen=false,sweep=-1;
-  function hide(){seen=false;sweep=-1;lt=-1;$('cu').setAttribute('transform','translate(-50 0)')}
-  function line(){
-    if(ready!==cur)return;
-    var t=au.currentTime,now=+new Date(),e;
-    if(lt<0){est=t;since=now}else est+=(now-ln)/1000;  // 時計でなめらかに進め、実際の再生位置とのずれを少しずつ直す
-    ln=now;
-    if(t!==lt){e=t-est;lt=t;if(Math.abs(e)>.12){hide();lt=t;est=t;since=now}else est+=e*.1}
+  // 線は1拍目から出す。音が実際に進み始めるまでは左端で待ち、その後は時計でなめらかに進める。
+  // 再生位置とのずれは、速さを1割(ずれが大きければ2割)まで変えて少しずつ直す。線が飛んだり戻ったりしない
+  var lt=-1,ln=0,est=0,t0=-1,since=0,off=0,go=false;
+  function rest(){t0=-1;go=false}
+  function hide(){rest();$('cu').setAttribute('transform','translate(-50 0)')}
+  function put1(t){
     // cur.c … v:1周で進む距離 x:左端 b:各拍で左端を出る時刻(0〜1)。どの拍も同じ速さで進む
-    var c=cur.c,f=((est-.025)/len(cur)%1+1)%1,i=c.b.length-1;  // .025秒はMP3の復号の遅れ
+    var c=cur.c,L=len(cur),f=Math.max(0,t-.025)/L%1,i=c.b.length-1;  // .025秒はMP3の復号の遅れ
     while(i>0&&c.b[i]>f)i--;
-    if(!seen&&sweep>=0&&i!==sweep&&now-since>350)seen=true;
-    sweep=i;
-    if(seen)$('cu').setAttribute('transform','translate('+(c.x+c.v*(f-c.b[i])).toFixed(1)+' 0)');
+    $('cu').setAttribute('transform','translate('+(c.x+c.v*(f-c.b[i])).toFixed(1)+' 0)');
+  }
+  function line(){
+    if(ready!==cur||pos!==null)return;
+    var t=au.currentTime,now=+new Date(),d=(now-ln)/1000,L=len(cur),e,m;ln=now;
+    if(t0<0){t0=lt=est=t;since=off=0;put1(t);return}
+    if(!since){if(!go&&t===t0)return;since=now;d=0}  // playingの合図か、再生位置が動いたら出発
+    if(t===t0&&now-since>400)return;                 // 合図があっても音が進まなければ待つ
+    est+=d;
+    if(t!==lt){
+      lt=t;e=((t-est)%L+1.5*L)%L-L/2;
+      if(Math.abs(e)>.4){est=t;off=0}else off=now-since<1000||Math.abs(e)>.06?e:off+(e-off)*.2;
+    }
+    m=(Math.abs(off)>.06?.2:.1)*d;e=Math.max(-m,Math.min(m,off*.1));est+=e;off-=e;
+    put1(est);
   }
   // 心音に合わせて心臓がわずかに拍動
   function beat(){
@@ -279,7 +288,7 @@ var SOUNDS=[];
   }
   function wire(a){
   a.addEventListener('loadedmetadata',function(){if(a!==au)return;if(pos!==null){au.currentTime=pos;pos=null}});  // 言語を替えたときの続きの位置
-  a.addEventListener('playing',function(){if(a!==au)return;played=true;note('')});
+  a.addEventListener('playing',function(){if(a!==au)return;played=go=true;note('')});
   a.addEventListener('ended',function(){if(a!==au)return;if(!on)return;if(man){au.currentTime=0;sound()}else nextSound()});
   a.addEventListener('pause',function(){if(a===au&&on&&!au.ended&&au.currentTime>0&&new Date()-swap>800)pauseAll()});  // 着信などで止まった場合
   }
@@ -290,7 +299,7 @@ var SOUNDS=[];
     var d=len(cur),f=ready===cur?(pos===null?au.currentTime:pos)%d/d:0;
     slow=!slow;hide();$('sb').setAttribute('aria-pressed',String(slow));
     if(ready!==cur)return;
-    swap=+new Date();pos=f*len(cur);put(cur);if(on)sound();
+    swap=+new Date();pos=slow?null:f*len(cur);put(cur);if(on)sound();  // スローは拍の最初から鳴らす。戻すときは同じ所から続ける
   });
   btn.addEventListener('click',function(){if(man||new Date()-swiped<400)return;  // 手動では、枠の左の丸いボタンだけで再生・停止する
     if(on)pauseAll();else playAll()});

@@ -28,4 +28,4 @@ A free app for training your ear with real heart sounds. No sign-up is needed.
 
 ---
 
-© 2027 川﨑達也 / Tatsuya Kawasaki（身体所見普及委員会 / Physical Exam Promotion Committee）
+© 2027 川﨑達也 / Tatsuya Kawasaki（身体所見普及委員会 / Physical Examination Initiative）
